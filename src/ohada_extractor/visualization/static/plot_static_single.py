@@ -1,5 +1,7 @@
 """Static (matplotlib) plotting for a single financial data type."""
 
+import logging
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -8,6 +10,8 @@ from ..utils import (
     get_account_label,
     prepare_data_for_plotting,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def plot_single_static(statement, data_type, style, period, value_type):
@@ -35,7 +39,7 @@ def plot_single_static(statement, data_type, style, period, value_type):
 
     non_zero_indices = np.where(max_vals > 1e-2)[0]
     if len(non_zero_indices) == 0:
-        print(f"Aucune donnée non nulle à afficher pour '{data_type}'.")
+        logger.warning(f"Aucune donnée non nulle à afficher pour '{data_type}'.")
         return
 
     data = data.isel(compte=non_zero_indices)

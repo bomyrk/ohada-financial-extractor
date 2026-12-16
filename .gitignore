@@ -47,5 +47,6 @@ Thumbs.db
 # *.xlsx
 !examples/data/sample_ohada_statement_2024.xlsx
 output.json
+examples/output/
 src/ohada_extractor/_version.py
 tet.py

@@ -176,7 +176,7 @@ This enables automated KYC, and regulatory reporting workflow.
 
 ### **Notes Extraction**
 
-The extractor now includes 23 OHADA Notes (Annexes) engine, parsing structured and unstructured notes such as:
+The extractor now includes an OHADA annex engine covering 35 Notes (Annexes) plus Fiches R1 and R2 — 37 sheets in total — parsing structured and unstructured notes such as:
 - Fiche R2 — Company identity
 - Note 31 — Repartition du résultat et autres elements sur les dernières années
 - Accounting policies
@@ -202,6 +202,22 @@ Each note includes:
 - preprocess_value
 
 Notes can be exported to JSON for auditing or BI tools.
+
+### **Warnings and Errors**
+
+Extraction distinguishes fatal errors from non-fatal issues:
+
+- **Fatal errors** raise typed exceptions: `FileNotFoundError` (missing file), `ValueError` (invalid Excel file, missing required sheets, bad arguments).
+- **Non-fatal issues** (missing optional note sheets, row-count mismatches, incoherent multi-year data, failed coherence checks) are collected as strings and exposed on both the extractor and the result:
+
+````python
+statement = extractor.extract_from_excel("financial_statement.xlsx")
+
+extractor.warnings   # all warnings emitted during extraction
+statement.warnings   # warnings specific to this statement
+````
+
+Warnings are included in `to_dict()` / `to_json_string()` output, so frontends can display them alongside the data. For deeper validation, `statement.build_coherence_report().to_dict()` returns per-check pass/fail details with actual/expected/difference values.
 
 ### **DataFrame Export (NEW)**
 
@@ -390,7 +406,7 @@ MIT License — see LICENSE
 
 If you use this library in your research or production system, please cite:
 
-**Kamguia Wabo, L. B.**, & **Ndayou, R. V.** (2026). *OHADA Financial Extractor*. B.K. Research & Analytics. 
+**Kamguia Wabo, L. B.** (2026). *OHADA Financial Extractor*. B.K. Research & Analytics. 
 Retrieved from [https://github.com/bomyrk/ohada-financial-extractor](https://github.com/bomyrk/ohada-financial-extractor)
 
 ```

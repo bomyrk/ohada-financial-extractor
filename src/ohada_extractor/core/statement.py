@@ -146,6 +146,8 @@ class FinancialStatement:
         notes (annexes): Dictionary of notes data
         periods: List of period dates (e.g., ['2023-12-31', '2024-12-31'])
         file_path: Original Excel file path
+        warnings: Non-fatal issues encountered during extraction
+            (e.g. missing optional note sheets, row-count mismatches)
     """
 
     # Raw Extraction Inputs (Keep private/protected to discourage direct usage)
@@ -165,6 +167,9 @@ class FinancialStatement:
 
     # Company metadata extracted from Fiche R2
     metadata: Optional[CompanyMetadata] = None
+
+    # Non-fatal warnings collected during extraction (WARNING+ log records)
+    warnings: Optional[List[str]] = None
 
     # Cached xarray Datasets
     _arrays_cache: Optional[Dict[str, xr.DataArray]] = field(default=None, init=False, repr=False)
@@ -550,6 +555,7 @@ class FinancialStatement:
             "other": self._convert_array(self._other_data),
             "periods": self.periods,
             "file_path": self.file_path,
+            "warnings": list(self.warnings or []),
         }
 
         if include_metadata:
@@ -631,6 +637,7 @@ class FinancialStatement:
             "other": self._to_serializable_value(self._other_data),
             "periods": self._to_serializable_value(self.periods),
             "file_path": self.file_path,
+            "warnings": self._to_serializable_value(self.warnings),
         }
 
         if include_metadata:
@@ -659,6 +666,7 @@ class FinancialStatement:
             periods=cls._from_serializable_value(payload.get("periods")),
             file_path=payload.get("file_path"),
             metadata=metadata,
+            warnings=cls._from_serializable_value(payload.get("warnings")),
         )
 
     def to_json_string(self, include_metadata: bool = True, include_notes: bool = True, **json_kwargs) -> str:

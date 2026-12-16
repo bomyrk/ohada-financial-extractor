@@ -5,6 +5,14 @@ The format is based on **Keep a Changelog**
 and this project adheres to **Semantic Versioning**.
 
 ## [Unreleased]
+### Added
+- `FinancialExtractor.warnings` and `FinancialStatement.warnings`: non-fatal extraction issues (missing optional note sheets, row-count mismatches, multi-year incoherence, coherence-check failures) are captured from logs and exposed as JSON-serializable strings.
+- `examples/basic_extraction.py` now creates the output directory before writing the JSON file.
+
+### Fixed
+- `discover_financial_files` raises `ValueError` instead of bare `Exception`; invalid Excel files raise a clear `ValueError`.
+- `_process_fiche_r1`/`_process_fiche_r2` no longer crash on malformed Fiche R1/R2 sheets; they log a warning and return empty metadata instead.
+- Replaced `print()` calls in static plotting with logging; silent exception swallowing now logs at debug level.
 
 ## [1.0.4] - 2026-11-06
 ### Added

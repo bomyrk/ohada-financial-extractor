@@ -1,8 +1,12 @@
+import logging
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from ..utils import get_account_label
+
+logger = logging.getLogger(__name__)
 
 
 def _extract_xarray_data(data_array, refs, years):
@@ -58,7 +62,7 @@ def plot_asset_summary_static(statement, period="all"):
     non_zero_mask = max_vals > 1e-2
 
     if int(non_zero_mask.sum()) == 0:
-        print("Aucune donnée non nulle à afficher pour les Actifs.")
+        logger.warning("Aucune donnée non nulle à afficher pour les Actifs.")
         return
 
     component_data = component_data.isel(compte=non_zero_mask)
@@ -188,7 +192,7 @@ def plot_liability_summary_static(statement, period="all"):
     non_zero_mask = max_vals > 1e-2
 
     if int(non_zero_mask.sum()) == 0:
-        print("Aucune donnée non nulle pour le Passif.")
+        logger.warning("Aucune donnée non nulle pour le Passif.")
         return
 
     component_data = component_data.isel(compte=non_zero_mask)

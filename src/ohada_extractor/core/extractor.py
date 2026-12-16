@@ -15,7 +15,9 @@ from typing import List, Optional, Union
 import numpy as np
 import openpyxl
 from dateutil.relativedelta import relativedelta
+from openpyxl.utils.exceptions import InvalidFileException
 from openpyxl.worksheet.worksheet import Worksheet
+from zipfile import BadZipFile
 
 from .schemas import (
     FILE_EXTENSIONS,
@@ -27,6 +29,24 @@ from .schemas import (
 from .statement import FinancialStatement
 
 logger = logging.getLogger(__name__)
+
+
+class _ExtractionLogHandler(logging.Handler):
+    """
+    Captures WARNING+ log records emitted inside the ohada_extractor
+    package into the owning extractor's ``warnings`` list, so callers
+    (e.g. a web frontend) can surface them without parsing logs.
+    """
+
+    def __init__(self, extractor: "FinancialExtractor"):
+        super().__init__(level=logging.WARNING)
+        self._extractor = extractor
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            self._extractor.warnings.append(f"{record.levelname}: {record.getMessage()}")
+        except Exception:
+            self.handleError(record)
 
 
 class FinancialExtractor:
@@ -47,6 +67,9 @@ class FinancialExtractor:
     def __init__(self):
         self._workbook: Optional[openpyxl.Workbook] = None
         self._raw_data: dict = {}
+        self.warnings: List[str] = []
+        self._log_handler = _ExtractionLogHandler(self)
+        logging.getLogger("ohada_extractor").addHandler(self._log_handler)
 
     # ---------------------------------------------------------
     # 2. PUBLIC API (Top-level methods)
@@ -81,11 +104,11 @@ class FinancialExtractor:
                     list_of_files.append(full_path)
 
         if len(list_of_files) < min_files:
-            logger.error(" Less than {min_files} files found.")
-            raise Exception(f"There are less than {min_files} files of type '{extension}' in the directory.")
+            logger.error(f" Less than {min_files} files found.")
+            raise ValueError(f"There are less than {min_files} files of type '{extension}' in the directory.")
         elif len(list_of_files) > max_files:
             logger.error(f" More than {max_files} files found.")
-            raise Exception(f"There are more than {max_files} files of type '{extension}' in the directory.")
+            raise ValueError(f"There are more than {max_files} files of type '{extension}' in the directory.")
 
         logger.info(f"{len(list_of_files)} files found:")
         list_of_files.sort()
@@ -113,13 +136,30 @@ class FinancialExtractor:
             FileNotFoundError: If file doesn't exist
             ValueError: If required sheets are missing
         """
+        self.warnings.clear()
+        return self._extract_single(file_path, validate_coherence=validate_coherence)
+
+    def _extract_single(
+        self,
+        file_path: Union[str, Path],
+        validate_coherence: bool = False,
+    ) -> "FinancialStatement":
+        """
+        Internal extraction for one file. Does not reset ``self.warnings``;
+        the returned statement only carries the warnings emitted during
+        this call.
+        """
+        warnings_start = len(self.warnings)
         file_path = Path(file_path)
         if not file_path.exists():
             raise FileNotFoundError(f"File not found: {file_path}")
 
         # Reset state for this specific execution thread
         self._raw_data = {}
-        self._workbook = openpyxl.load_workbook(file_path, data_only=True)
+        try:
+            self._workbook = openpyxl.load_workbook(file_path, data_only=True)
+        except (InvalidFileException, BadZipFile) as e:
+            raise ValueError(f"Not a valid Excel file: {file_path}") from e
         self._validate_sheets()
         self._extract_all_statements()
         self._extract_all_notes()
@@ -143,6 +183,7 @@ class FinancialExtractor:
         if validate_coherence:
             statement.validate_coherence(raise_on_error=True)
 
+        statement.warnings = list(self.warnings[warnings_start:])
         return statement
 
     def extract_over_period(
@@ -163,11 +204,12 @@ class FinancialExtractor:
         if len(file_list) < 2:
             raise ValueError("Minimum 2 files required for period analysis")
 
+        self.warnings.clear()
         statements = []
 
         # Extract each file individually
         for file_path in file_list:
-            statements.append(self.extract_from_excel(file_path))
+            statements.append(self._extract_single(file_path))
 
         # Initialize combined arrays using the first statement
         first = statements[0]
@@ -266,6 +308,7 @@ class FinancialExtractor:
         if validate_coherence:
             statement.validate_coherence(raise_on_error=True)
 
+        statement.warnings = list(self.warnings)
         return statement
 
     def extract_from_directory(
@@ -472,7 +515,7 @@ class FinancialExtractor:
                             np.array(raw_data)[np.ix_(lines, columns)],
                         )
         else:
-            logger.warning(f"Expected {length} rows, got {len(raw_data)} " f"for range {start_code}-{end_code}")
+            logger.warning(f"Expected {length} rows, got {len(raw_data)} " f"for range {start_code}-{end_code} in sheet '{sheet.title}'")
             return np.array(raw_data)
 
     def _extract_periods(self) -> List[str]:
@@ -499,6 +542,7 @@ class FinancialExtractor:
                         ]
                     except ValueError:
                         # Handle case where string can't be parsed as date
+                        logger.debug(f"Could not parse period date {cell.value!r} in 'Fiche R1'")
                         continue
         # Calculate the last day of the previous year
         last_day_last_year = datetime(datetime.now().year - 1, 12, 31)
@@ -649,6 +693,13 @@ class FinancialExtractor:
         # Replace None with 0
         data = np.array([tuple(0 if x is None else x for x in row) for row in raw_data])
 
+        # Expected layout: at least 6 rows and 16 columns
+        if data.ndim != 2 or data.shape[0] < 6 or data.shape[1] < 16:
+            logger.warning(
+                f"Fiche R2 has unexpected shape {data.shape} — company metadata may be incomplete."
+            )
+            return np.empty((0, 2)), np.empty((0, 2))
+
         # Block A: legal form, HQ, number of establishments
         a = self._convert_array(np.insert(data[np.ix_((0, 2, 3), (0, 5, 6, 7))], 1, 0, axis=1))
 
@@ -675,6 +726,16 @@ class FinancialExtractor:
         """
         data = np.array(raw_data, dtype=object)
         result = {}
+
+        # Fiche R1 layout expects rows ZA..ZI (indices 0-8)
+        if data.ndim != 2 or data.shape[0] < 9:
+            logger.warning(
+                f"Fiche R1 has insufficient rows ({data.shape[0] if data.ndim == 2 else 0}, "
+                f"expected at least 9) — company metadata may be incomplete."
+            )
+            if as_array:
+                return np.array([[f, None] for f in R1_FIELDS], dtype=object)
+            return result
 
         # Helper: collect non-None values of a given type from a row
         def row_values(
@@ -703,6 +764,7 @@ class FinancialExtractor:
         # First match = current period, second = next period
         if len(all_matches) >= 1:
             result["za_du"] = datetime.strptime(all_matches[0], "%d/%m/%Y")
+        if len(all_matches) >= 2:
             result["za_au"] = datetime.strptime(all_matches[1], "%d/%m/%Y")
 
         # --- ZB: DATE D'ARRETE (datetime) ---

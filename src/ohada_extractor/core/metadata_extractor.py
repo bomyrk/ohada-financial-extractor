@@ -7,6 +7,7 @@ using the preprocessed note values produced by the extraction engine.
 
 from __future__ import annotations
 
+import logging
 import unicodedata
 from typing import Any, Dict, List, Optional
 
@@ -23,6 +24,8 @@ from .schemas import (
     fetch_regime_fiscal,
 )
 from .statement import CompanyMetadata
+
+logger = logging.getLogger(__name__)
 
 
 def normalize_label(label: str) -> str:
@@ -47,7 +50,8 @@ def is_true(x):
 def safe_float(x) -> float:
     try:
         return float(str(x).replace(",", "."))
-    except Exception:
+    except (TypeError, ValueError):
+        logger.debug(f"Could not parse float value {x!r} — defaulting to 0.0")
         return 0.0
 
 
@@ -410,8 +414,12 @@ class CompanyMetadataExtractor:
         if f2a is None:
             return None
 
-        # Base metadata from Fiche R2
-        metadata = CompanyMetadataExtractor.from_fiche_r2(f2a)
+        # An empty array means Fiche R2 was present but malformed
+        if getattr(f2a, "size", 0) == 0:
+            metadata = CompanyMetadata()
+        else:
+            # Base metadata from Fiche R2
+            metadata = CompanyMetadataExtractor.from_fiche_r2(f2a)
 
         # Add KPIs from NOTE 31
         kpis = CompanyMetadataExtractor.extract_kpis_from_other(

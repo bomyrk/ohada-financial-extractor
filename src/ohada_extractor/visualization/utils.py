@@ -3,7 +3,11 @@ Utility functions for OHADA visualization module.
 Shared helpers for static and dynamic plotting.
 """
 
+import logging
+
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------------
 #  INPUT VALIDATION
@@ -119,8 +123,8 @@ def get_account_label(statement, data_type, ref_code):
             # Return the label corresponding to the first match
             return str(libelles[match_indices[0]])
 
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug(f"Could not resolve label for ref '{ref_code}': {e}")
 
     # Final fallback if nothing is found or coordinate extraction fails
     return ref_code

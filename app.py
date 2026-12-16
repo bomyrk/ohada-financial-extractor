@@ -119,6 +119,12 @@ if st.session_state.statement is None:
 
 statement = st.session_state.statement
 
+# Surface non-fatal extraction warnings (missing note sheets, row mismatches, ...)
+if getattr(statement, "warnings", None):
+    with st.expander(f"⚠️ Extraction warnings ({len(statement.warnings)})"):
+        for warning in statement.warnings:
+            st.write(f"- {warning}")
+
 
 # ============================================================
 #  SIDEBAR NAVIGATION
