@@ -11,13 +11,13 @@ import re
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Union
+from zipfile import BadZipFile
 
 import numpy as np
 import openpyxl
 from dateutil.relativedelta import relativedelta
 from openpyxl.utils.exceptions import InvalidFileException
 from openpyxl.worksheet.worksheet import Worksheet
-from zipfile import BadZipFile
 
 from .schemas import (
     FILE_EXTENSIONS,
@@ -515,7 +515,10 @@ class FinancialExtractor:
                             np.array(raw_data)[np.ix_(lines, columns)],
                         )
         else:
-            logger.warning(f"Expected {length} rows, got {len(raw_data)} " f"for range {start_code}-{end_code} in sheet '{sheet.title}'")
+            logger.warning(
+                f"Expected {length} rows, got {len(raw_data)} "
+                f"for range {start_code}-{end_code} in sheet '{sheet.title}'"
+            )
             return np.array(raw_data)
 
     def _extract_periods(self) -> List[str]:
@@ -695,9 +698,7 @@ class FinancialExtractor:
 
         # Expected layout: at least 6 rows and 16 columns
         if data.ndim != 2 or data.shape[0] < 6 or data.shape[1] < 16:
-            logger.warning(
-                f"Fiche R2 has unexpected shape {data.shape} — company metadata may be incomplete."
-            )
+            logger.warning(f"Fiche R2 has unexpected shape {data.shape} — company metadata may be incomplete.")
             return np.empty((0, 2)), np.empty((0, 2))
 
         # Block A: legal form, HQ, number of establishments
