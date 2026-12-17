@@ -432,7 +432,7 @@ class CompanyMetadataExtractor:
 
         # Add metadata from Fiche R2 extension
         f2b = statement.get_note("ficher2_b", processed=True)
-        if f2b is not None:
+        if f2b is not None and getattr(f2b, "size", 0) > 0:
             metadata_ext = CompanyMetadataExtractor.from_fiche_r2_ext(f2b)
             metadata.activities_breakdown = metadata_ext["activities_breakdown"]
             metadata.main_activity = metadata_ext["main_activity"]

@@ -5,6 +5,8 @@ Handles Excel file parsing and financial data extraction according to
 OHADA accounting standards.
 """
 
+import contextlib
+import contextvars
 import logging
 import os
 import re
@@ -31,22 +33,33 @@ from .statement import FinancialStatement
 logger = logging.getLogger(__name__)
 
 
+# Context variable binding the warnings list that should receive log
+# records while an extraction is running. ``None`` outside extraction,
+# so warnings emitted at other times are not collected.
+_warnings_capture: contextvars.ContextVar = contextvars.ContextVar("ohada_extractor_warnings", default=None)
+
+
 class _ExtractionLogHandler(logging.Handler):
     """
-    Captures WARNING+ log records emitted inside the ohada_extractor
-    package into the owning extractor's ``warnings`` list, so callers
-    (e.g. a web frontend) can surface them without parsing logs.
+    Routes WARNING+ records from the ohada_extractor package into the
+    warnings list bound by the active extraction (see ``_warnings_capture``).
+
+    A single shared instance is used: extractors never attach their own
+    handlers, so long-lived processes cannot accumulate handlers (and the
+    extractors they reference) on the package logger.
     """
 
-    def __init__(self, extractor: "FinancialExtractor"):
-        super().__init__(level=logging.WARNING)
-        self._extractor = extractor
-
     def emit(self, record: logging.LogRecord) -> None:
+        target = _warnings_capture.get()
+        if target is None:
+            return
         try:
-            self._extractor.warnings.append(f"{record.levelname}: {record.getMessage()}")
+            target.append(f"{record.levelname}: {record.getMessage()}")
         except Exception:
             self.handleError(record)
+
+
+_EXTRACTION_LOG_HANDLER = _ExtractionLogHandler(level=logging.WARNING)
 
 
 class FinancialExtractor:
@@ -68,8 +81,17 @@ class FinancialExtractor:
         self._workbook: Optional[openpyxl.Workbook] = None
         self._raw_data: dict = {}
         self.warnings: List[str] = []
-        self._log_handler = _ExtractionLogHandler(self)
-        logging.getLogger("ohada_extractor").addHandler(self._log_handler)
+        # addHandler deduplicates: the shared handler is attached once
+        logging.getLogger("ohada_extractor").addHandler(_EXTRACTION_LOG_HANDLER)
+
+    @contextlib.contextmanager
+    def _capture_warnings(self):
+        """Bind this extractor's warnings list for the duration of the block."""
+        token = _warnings_capture.set(self.warnings)
+        try:
+            yield
+        finally:
+            _warnings_capture.reset(token)
 
     # ---------------------------------------------------------
     # 2. PUBLIC API (Top-level methods)
@@ -137,7 +159,8 @@ class FinancialExtractor:
             ValueError: If required sheets are missing
         """
         self.warnings.clear()
-        return self._extract_single(file_path, validate_coherence=validate_coherence)
+        with self._capture_warnings():
+            return self._extract_single(file_path, validate_coherence=validate_coherence)
 
     def _extract_single(
         self,
@@ -205,6 +228,15 @@ class FinancialExtractor:
             raise ValueError("Minimum 2 files required for period analysis")
 
         self.warnings.clear()
+        with self._capture_warnings():
+            return self._consolidate_over_period(file_list, validate_coherence=validate_coherence)
+
+    def _consolidate_over_period(
+        self,
+        file_list: List[Union[str, Path]],
+        validate_coherence: bool = False,
+    ) -> "FinancialStatement":
+        """Multi-file consolidation body; runs inside the caller's warning capture."""
         statements = []
 
         # Extract each file individually
