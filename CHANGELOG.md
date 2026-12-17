@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on **Keep a Changelog**  
 and this project adheres to **Semantic Versioning**.
 
-## [Unreleased]
+## [1.0.5] - 2026-12-16
 ### Added
 - `FinancialExtractor.warnings` and `FinancialStatement.warnings`: non-fatal extraction issues (missing optional note sheets, row-count mismatches, multi-year incoherence, coherence-check failures) are captured from logs and exposed as JSON-serializable strings.
 - `examples/basic_extraction.py` now creates the output directory before writing the JSON file.
