@@ -12,7 +12,7 @@ import os
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 from zipfile import BadZipFile
 
 import numpy as np
@@ -33,8 +33,8 @@ from .statement import FinancialStatement
 logger = logging.getLogger(__name__)
 
 
-# Context variable binding the warnings list that should receive log
-# records while an extraction is running. ``None`` outside extraction,
+# Context variable binding the extractor whose warnings lists should receive
+# log records while an extraction is running. ``None`` outside extraction,
 # so warnings emitted at other times are not collected.
 _warnings_capture: contextvars.ContextVar = contextvars.ContextVar("ohada_extractor_warnings", default=None)
 
@@ -42,7 +42,15 @@ _warnings_capture: contextvars.ContextVar = contextvars.ContextVar("ohada_extrac
 class _ExtractionLogHandler(logging.Handler):
     """
     Routes WARNING+ records from the ohada_extractor package into the
-    warnings list bound by the active extraction (see ``_warnings_capture``).
+    warnings lists of the extractor bound by the active extraction
+    (see ``_warnings_capture``).
+
+    Each record produces:
+    - a human-readable string in ``extractor.warnings``
+    - a structured dict in ``extractor.warning_records`` with a stable
+      ``code``, ``severity``, ``message`` and ``details``. Call sites pass
+      ``extra={"warning_code": ..., "warning_details": {...}}`` to
+      ``logger.warning``; uncoded records get ``GENERIC_WARNING``.
 
     A single shared instance is used: extractors never attach their own
     handlers, so long-lived processes cannot accumulate handlers (and the
@@ -50,11 +58,19 @@ class _ExtractionLogHandler(logging.Handler):
     """
 
     def emit(self, record: logging.LogRecord) -> None:
-        target = _warnings_capture.get()
-        if target is None:
+        extractor = _warnings_capture.get()
+        if extractor is None:
             return
         try:
-            target.append(f"{record.levelname}: {record.getMessage()}")
+            extractor.warnings.append(f"{record.levelname}: {record.getMessage()}")
+            extractor.warning_records.append(
+                {
+                    "code": getattr(record, "warning_code", None) or "GENERIC_WARNING",
+                    "severity": record.levelname.lower(),
+                    "message": record.getMessage(),
+                    "details": getattr(record, "warning_details", None) or {},
+                }
+            )
         except Exception:
             self.handleError(record)
 
@@ -81,13 +97,14 @@ class FinancialExtractor:
         self._workbook: Optional[openpyxl.Workbook] = None
         self._raw_data: dict = {}
         self.warnings: List[str] = []
+        self.warning_records: List[Dict[str, Any]] = []
         # addHandler deduplicates: the shared handler is attached once
         logging.getLogger("ohada_extractor").addHandler(_EXTRACTION_LOG_HANDLER)
 
     @contextlib.contextmanager
     def _capture_warnings(self):
-        """Bind this extractor's warnings list for the duration of the block."""
-        token = _warnings_capture.set(self.warnings)
+        """Bind this extractor's warnings lists for the duration of the block."""
+        token = _warnings_capture.set(self)
         try:
             yield
         finally:
@@ -159,6 +176,7 @@ class FinancialExtractor:
             ValueError: If required sheets are missing
         """
         self.warnings.clear()
+        self.warning_records.clear()
         with self._capture_warnings():
             return self._extract_single(file_path, validate_coherence=validate_coherence)
 
@@ -173,6 +191,7 @@ class FinancialExtractor:
         this call.
         """
         warnings_start = len(self.warnings)
+        records_start = len(self.warning_records)
         file_path = Path(file_path)
         if not file_path.exists():
             raise FileNotFoundError(f"File not found: {file_path}")
@@ -207,6 +226,7 @@ class FinancialExtractor:
             statement.validate_coherence(raise_on_error=True)
 
         statement.warnings = list(self.warnings[warnings_start:])
+        statement.warning_details = list(self.warning_records[records_start:])
         return statement
 
     def extract_over_period(
@@ -228,6 +248,7 @@ class FinancialExtractor:
             raise ValueError("Minimum 2 files required for period analysis")
 
         self.warnings.clear()
+        self.warning_records.clear()
         with self._capture_warnings():
             return self._consolidate_over_period(file_list, validate_coherence=validate_coherence)
 
@@ -341,6 +362,7 @@ class FinancialExtractor:
             statement.validate_coherence(raise_on_error=True)
 
         statement.warnings = list(self.warnings)
+        statement.warning_details = list(self.warning_records)
         return statement
 
     def extract_from_directory(
@@ -549,7 +571,16 @@ class FinancialExtractor:
         else:
             logger.warning(
                 f"Expected {length} rows, got {len(raw_data)} "
-                f"for range {start_code}-{end_code} in sheet '{sheet.title}'"
+                f"for range {start_code}-{end_code} in sheet '{sheet.title}'",
+                extra={
+                    "warning_code": "ROW_COUNT_MISMATCH",
+                    "warning_details": {
+                        "expected_rows": length,
+                        "actual_rows": len(raw_data),
+                        "account_range": f"{start_code}-{end_code}",
+                        "sheet": sheet.title,
+                    },
+                },
             )
             return np.array(raw_data)
 
@@ -608,7 +639,13 @@ class FinancialExtractor:
 
             # Skip missing sheets (notes are optional)
             if sheet_key not in sheet_map:
-                logger.warning(f"Note sheet '{cfg.sheet_name}' not found — skipping.")
+                logger.warning(
+                    f"Note sheet '{cfg.sheet_name}' not found — skipping.",
+                    extra={
+                        "warning_code": "NOTE_SHEET_MISSING",
+                        "warning_details": {"sheet": cfg.sheet_name, "note": _note_id},
+                    },
+                )
                 continue
 
             sheet = sheet_map[sheet_key]
@@ -730,7 +767,13 @@ class FinancialExtractor:
 
         # Expected layout: at least 6 rows and 16 columns
         if data.ndim != 2 or data.shape[0] < 6 or data.shape[1] < 16:
-            logger.warning(f"Fiche R2 has unexpected shape {data.shape} — company metadata may be incomplete.")
+            logger.warning(
+                f"Fiche R2 has unexpected shape {data.shape} — company metadata may be incomplete.",
+                extra={
+                    "warning_code": "FICHE_R2_UNEXPECTED_SHAPE",
+                    "warning_details": {"shape": list(data.shape)},
+                },
+            )
             return np.empty((0, 2)), np.empty((0, 2))
 
         # Block A: legal form, HQ, number of establishments
@@ -764,7 +807,14 @@ class FinancialExtractor:
         if data.ndim != 2 or data.shape[0] < 9:
             logger.warning(
                 f"Fiche R1 has insufficient rows ({data.shape[0] if data.ndim == 2 else 0}, "
-                f"expected at least 9) — company metadata may be incomplete."
+                f"expected at least 9) — company metadata may be incomplete.",
+                extra={
+                    "warning_code": "FICHE_R1_INSUFFICIENT_ROWS",
+                    "warning_details": {
+                        "rows": data.shape[0] if data.ndim == 2 else 0,
+                        "expected_rows": 9,
+                    },
+                },
             )
             if as_array:
                 return np.array([[f, None] for f in R1_FIELDS], dtype=object)
@@ -947,7 +997,13 @@ class FinancialExtractor:
         if FinancialExtractor._check_data_coherence(combined, new_data, combined_col, new_col):
             return np.hstack((combined, new_data[:, 1:-1]))
         else:
-            logger.warning(f"Incoherence found in {label} data between years.")
+            logger.warning(
+                f"Incoherence found in {label} data between years.",
+                extra={
+                    "warning_code": "PERIOD_DATA_INCOHERENCE",
+                    "warning_details": {"statement": label},
+                },
+            )
             return combined
 
     @staticmethod

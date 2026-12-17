@@ -148,6 +148,8 @@ class FinancialStatement:
         file_path: Original Excel file path
         warnings: Non-fatal issues encountered during extraction
             (e.g. missing optional note sheets, row-count mismatches)
+        warning_details: Structured counterparts of ``warnings`` — dicts with
+            ``code``, ``severity``, ``message`` and ``details`` for API/UI use
     """
 
     # Raw Extraction Inputs (Keep private/protected to discourage direct usage)
@@ -170,6 +172,9 @@ class FinancialStatement:
 
     # Non-fatal warnings collected during extraction (WARNING+ log records)
     warnings: Optional[List[str]] = None
+
+    # Structured warnings: [{code, severity, message, details}]
+    warning_details: Optional[List[Dict[str, Any]]] = None
 
     # Cached xarray Datasets
     _arrays_cache: Optional[Dict[str, xr.DataArray]] = field(default=None, init=False, repr=False)
@@ -556,6 +561,7 @@ class FinancialStatement:
             "periods": self.periods,
             "file_path": self.file_path,
             "warnings": list(self.warnings or []),
+            "warning_details": [dict(w) for w in (self.warning_details or [])],
         }
 
         if include_metadata:
@@ -638,6 +644,7 @@ class FinancialStatement:
             "periods": self._to_serializable_value(self.periods),
             "file_path": self.file_path,
             "warnings": self._to_serializable_value(self.warnings),
+            "warning_details": self._to_serializable_value(self.warning_details),
         }
 
         if include_metadata:
@@ -667,6 +674,7 @@ class FinancialStatement:
             file_path=payload.get("file_path"),
             metadata=metadata,
             warnings=cls._from_serializable_value(payload.get("warnings")),
+            warning_details=cls._from_serializable_value(payload.get("warning_details")),
         )
 
     def to_json_string(self, include_metadata: bool = True, include_notes: bool = True, **json_kwargs) -> str:
