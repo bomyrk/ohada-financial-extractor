@@ -217,9 +217,9 @@ extractor.warnings   # all warnings emitted during extraction
 statement.warnings   # warnings specific to this statement
 ````
 
-Warnings are included in `to_dict()` / `to_json_string()` output, so frontends can display them alongside the data. For deeper validation, `statement.build_coherence_report().to_dict()` returns per-check pass/fail details with actual/expected/difference values.
+Warnings are included in `to_dict()` / `to_json_string()` output, so you can display them alongside the data. For deeper validation, `statement.build_coherence_report().to_dict()` returns per-check pass/fail details with actual/expected/difference values.
 
-### **DataFrame Export (NEW)**
+### **DataFrame Export**
 
 The extractor now includes a **DataFrame export module** for OHADA financial statements.
 
@@ -271,7 +271,7 @@ income_hier = statement.to_dataframe("income", tidy=False, reset_index=False)
 - ✅ Pandas DataFrame export (tidy/long & wide formats) for time-series analysis
 
 
-### **📊 Visualization Layer (NEW)**
+### **📊 Visualization Layer**
 
 The library now includes a **visualization module** for OHADA financial statements.
 
@@ -337,7 +337,7 @@ This enables instant deployment of dashboards for analysts, auditors, and credit
 ```
 
 
-### **📁 Examples (New)**
+### **📁 Examples **
 The repository now includes a full *examples/* directory:
 
 ````Code

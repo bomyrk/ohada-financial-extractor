@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 The format is based on **Keep a Changelog**  
 and this project adheres to **Semantic Versioning**.
 
+## [Unreleased]
+### Changed
+- Documentation cleanup: removed duplicated/obsolete OHADA standards content and stale "NEW" markers in `docs/`.
+
 ## [1.0.5] - 2026-12-16
 ### Added
 - `FinancialExtractor.warnings` and `FinancialStatement.warnings`: non-fatal extraction issues (missing optional note sheets, row-count mismatches, multi-year incoherence, coherence-check failures) are captured from logs and exposed as JSON-serializable strings.
