@@ -43,6 +43,11 @@ class CompanyMetadata:
     fiscal_year_end: Optional[list[datetime]] = None
     code_import: Optional[str] = None
     activity_label: Optional[str] = None
+    last_fiscal_year_end: Optional[datetime] = None
+    last_fiscal_year_duration: Optional[int] = None
+    fiscal_year_closing_date: Optional[datetime] = None
+    greffe_number: Optional[str] = None
+    entity_repertory: Optional[str] = None
 
     # --- Contact / Location (R1) ---
     address: Optional[str] = None

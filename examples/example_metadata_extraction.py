@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
-
+from datetime import datetime
 import numpy as np
 
 from ohada_extractor import FinancialExtractor
@@ -35,6 +35,12 @@ def to_python_value(value: Any) -> Any:
 
     if isinstance(value, list):
         return [to_python_value(item) for item in value]
+
+    if isinstance(value, tuple):
+        return tuple(to_python_value(item) for item in value)
+
+    if isinstance(value, datetime):
+        return value.isoformat()
 
     return value
 
@@ -107,13 +113,26 @@ def main() -> None:
 
     print("\nCompany profile")
     print("-" * 40)
-    print(f"Legal form:        {metadata.legal_form}")
-    print(f"Country:           {metadata.country}")
-    print(f"Currency:          {metadata.currency}")
-    print(f"Fiscal regime:     {metadata.regime_fiscal}")
-    print(f"Year of creation:  {metadata.year_creation}")
-    print(f"Units/sites:        {metadata.number_of_units}")
-    print(f"Ownership:         {metadata.owned}")
+    print(f"Company name:           {metadata.company_name}")
+    print(f"Company SIGLE:          {metadata.sigle}")
+    print(f"Legal form:             {metadata.legal_form}")
+    print(f"Country:                {metadata.country}")
+    print(f"Currency:               {metadata.currency}")
+    print(f"Fiscal regime:          {metadata.regime_fiscal}")
+    print(f"Year of creation:       {metadata.year_creation}")
+    print(f"Units/sites:            {metadata.number_of_units}")
+    print(f"Ownership:              {metadata.owned}")
+    print(f"Debut Exercise:         {metadata.fiscal_year_start[0].strftime('%Y-%m-%d')}")
+    print(f"Fin Exercice:           {metadata.fiscal_year_end[0].strftime('%Y-%m-%d')}")
+    print(f"Exercice duration:      {metadata.fiscal_year_end[0] - metadata.fiscal_year_start[0]}")
+    print(f"Fiscal closing date:    {metadata.fiscal_year_closing_date.strftime('%Y-%m-%d')}")
+    print(f"Last Exercice end:      {metadata.last_fiscal_year_end.strftime('%Y-%m-%d')}")
+    print(f"Last Exo. duration:     {metadata.last_fiscal_year_duration} months")
+    print(f"Company registre:       {metadata.rc_number}")
+    print(f"Company phone:          {metadata.phone}")
+    print(f"Company email:          {metadata.email}")
+    print(f"Company greffe number:  {metadata.greffe_number}")
+    print(f"Company entity repertory:  {metadata.entity_repertory}")
 
     print("\nNote 31 KPIs")
     print("-" * 40)

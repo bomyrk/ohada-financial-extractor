@@ -1,16 +1,25 @@
 {
-  "company_name": null,
-  "sigle": null,
-  "rc_number": null,
+  "company_name": "Organisation pour l harmonisation du droit des affaaires",
+  "sigle": "OHADA",
+  "rc_number": "RC/DLA/1111/M/11111",
   "activity_code": null,
-  "fiscal_year_start": null,
-  "fiscal_year_end": null,
+  "fiscal_year_start": [
+    "2024-01-01T00:00:00"
+  ],
+  "fiscal_year_end": [
+    "2024-12-31T00:00:00"
+  ],
   "code_import": null,
   "activity_label": null,
+  "last_fiscal_year_end": "2024-12-31T00:00:00",
+  "last_fiscal_year_duration": 12,
+  "fiscal_year_closing_date": "2025-12-03T00:00:00",
+  "greffe_number": "RC/DLA/",
+  "entity_repertory": "oig/iuy/256",
   "address": null,
   "city": null,
-  "phone": null,
-  "email": null,
+  "phone": "256879654",
+  "email": "ohada@ohada.oha",
   "postal_code": null,
   "postal_box": null,
   "currency": "XAF",

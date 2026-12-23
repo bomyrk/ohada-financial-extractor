@@ -672,7 +672,7 @@ class FinancialExtractor:
                     preprocess_value = self._process_fiche_r1(raw_value)
 
                 # FICHE R2 special processing
-                if cfg.sheet_name == "Fiche R2":
+                elif cfg.sheet_name == "Fiche R2":
                     preprocess_value = tuple(self._process_fiche_r2(raw_value))
 
                 # NOTE 5 / NOTE 30 special preprocessing
@@ -907,8 +907,10 @@ class FinancialExtractor:
             result["zf_sigle"] = zf_vals[1]
 
         # --- ZG: téléphone / email / code / BP / ville ---
-        zg_vals = [c for c in data[6] if isinstance(c, str) and c.strip()]
-        zg_labels = {"ZG", "N° de éléphone", "Email", "Code", "BP", "Ville"}
+        zg_vals = [(str(int(c)) if isinstance(c, float) and c == int(c) else str(c).strip())
+                   for c in data[6] 
+                   if (isinstance(c, str) and c.strip()) or isinstance(c, (int, float))]
+        zg_labels = {"ZG", "N° de Téléphone", "Email", "Code", "BP", "Ville"}
         zg_vals = [c for c in zg_vals if c.strip() not in zg_labels]
         if zg_vals:
             result["zg_telephone"] = zg_vals[0]

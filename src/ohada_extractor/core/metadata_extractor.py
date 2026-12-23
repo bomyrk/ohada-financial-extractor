@@ -460,6 +460,11 @@ class CompanyMetadataExtractor:
             metadata.activity_code = r1.get("ze_code_activite")
             metadata.activity_label = r1.get("zi_activite")
             metadata.code_import = r1.get("ze_code_importateur")
+            metadata.last_fiscal_year_end = r1.get("zc_exercice_precedant")
+            metadata.last_fiscal_year_duration = r1.get("zc_duree_mois")
+            metadata.fiscal_year_closing_date = r1.get("zb_arrete")
+            metadata.greffe_number = r1.get("zd_greffe")
+            metadata.entity_repertory = r1.get("zd_repertoire")
 
             # za_du/za_au -> list across all files
             metadata.fiscal_year_start = [d.get("za_du") if d.get("za_du") else None for d in r1_list]
