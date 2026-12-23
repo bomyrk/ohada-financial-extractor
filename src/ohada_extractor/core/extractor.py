@@ -907,9 +907,11 @@ class FinancialExtractor:
             result["zf_sigle"] = zf_vals[1]
 
         # --- ZG: téléphone / email / code / BP / ville ---
-        zg_vals = [(str(int(c)) if isinstance(c, float) and c == int(c) else str(c).strip())
-                   for c in data[6] 
-                   if (isinstance(c, str) and c.strip()) or isinstance(c, (int, float))]
+        zg_vals = [
+            (str(int(c)) if isinstance(c, float) and c == int(c) else str(c).strip())
+            for c in data[6]
+            if (isinstance(c, str) and c.strip()) or isinstance(c, (int, float))
+        ]
         zg_labels = {"ZG", "N° de Téléphone", "Email", "Code", "BP", "Ville"}
         zg_vals = [c for c in zg_vals if c.strip() not in zg_labels]
         if zg_vals:
